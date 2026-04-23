@@ -1,0 +1,2 @@
+langchain==0.1.20
+llama-cpp-python>=0.2.0

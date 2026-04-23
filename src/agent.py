@@ -1,0 +1,144 @@
+"""
+Core Agent class for OS command processing
+"""
+
+from langchain_core.prompts import PromptTemplate
+from langchain_classic.agents import AgentExecutor , create_react_agent
+from langchain_classic.memory import ConversationBufferWindowMemory
+
+from .tools import (
+    list_directory,
+    create_directory,
+    remove_file,
+    remove_directory,
+    copy_file,
+    move_file,
+    read_file,
+    find_files,
+    search_text,
+    get_system_info,
+    get_current_user,
+    get_current_directory,
+    get_disk_usage,
+    list_processes,
+    check_network,
+)
+from .config.settings import AGENT_CONFIG
+
+
+class OSAgent:
+    """Operating System Agent that processes user commands using LLM with tools"""
+
+    def __init__(self, llm, bot_name="khast"):
+        self.llm = llm
+        self.bot_name = bot_name
+        self.memory = ConversationBufferWindowMemory(k=10)
+        self.tools = self._get_tools()
+        self.agent_executor = self._setup_agent()
+
+    def _get_tools(self):
+        """Get all available tools"""
+        return [
+            list_directory,
+            create_directory,
+            remove_file,
+            remove_directory,
+            copy_file,
+            move_file,
+            read_file,
+            find_files,
+            search_text,
+            get_system_info,
+            get_current_user,
+            get_current_directory,
+            get_disk_usage,
+            list_processes,
+            check_network,
+        ]
+
+    def _setup_agent(self):
+        """Setup the ReAct agent with tools"""
+
+        # Build template - escape literal braces with double braces
+        persona = AGENT_CONFIG["persona"]
+        template = persona + """
+
+You have access to the following tools:
+
+{tools}
+
+Use the following format:
+
+Question: the input question you must answer
+Thought: you should always think about what to do
+Action: the action to take, should be one of [{tool_names}]
+Action Input: a JSON object with the parameters (e.g., path: ~/home/amin)
+Observation: the result of the action
+... (this Thought/Action/Action Input/Observation can repeat N times)
+Thought: I now know the final answer
+Final Answer: a brief, concise response (max 1 sentence)
+
+Begin!
+
+Question: {input}
+{agent_scratchpad}"""
+
+        prompt = PromptTemplate(
+            template=template,
+            input_variables=["input", "agent_scratchpad", "tools", "tool_names"],
+        )
+
+        agent = create_react_agent(self.llm, self.tools, prompt)
+
+        return AgentExecutor.from_agent_and_tools(
+            agent=agent,
+            tools=self.tools,
+            verbose=False,
+            max_iterations=5,
+            early_stopping_method="force",
+            handle_parsing_errors=True,
+        )
+
+    def process_command(self, user_input):
+        """Process user command using the agent with tools"""
+        try:
+            response = self.agent_executor.invoke(
+                {
+                    "input": user_input,
+                }
+            )
+
+            result = response.get("output", "")
+
+            if result:
+                # Extract just the final answer
+                if "Final Answer:" in result:
+                    result = result.split("Final Answer:")[-1].strip()
+
+                # Remove markdown formatting
+                result = result.strip("*`#")
+
+                # Truncate to first sentence or 150 chars, whichever is shorter
+                if len(result) > 150:
+                    # Find first period, question mark, or newline
+                    for delimiter in [".", "?", "\n"]:
+                        if delimiter in result[:150]:
+                            result = result[: result.index(delimiter) + 1]
+                            break
+                    else:
+                        result = result[:150] + "..."
+
+                result = result.strip()
+
+            return result if result else "Done"
+
+        except Exception as e:
+            return f"Error: {str(e)}"
+
+    def reset_memory(self):
+        """Clear conversation history"""
+        self.memory.clear()
+
+    def get_memory_summary(self):
+        """Get current memory buffer"""
+        return self.memory.buffer
