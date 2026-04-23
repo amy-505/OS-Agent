@@ -19,14 +19,14 @@ AGENT_CONFIG = {
         "For queries: return only the relevant information. "
         "When asked to do something, use the appropriate tool to complete the task."
     ),
-    "temperature": 0.05,  
-    "max_tokens": 300,  
+    "temperature": 0.05,
+    "max_tokens": 300,
     "top_p": 0.9,
     "context_window": 22380,
     "gpu_layers": 20,
     "batch_size": 512,
-    "memory_window": 10, 
-    "command_timeout": 5,  
+    "memory_window": 10,
+    "command_timeout": 5,
 }
 
 # Model configuration

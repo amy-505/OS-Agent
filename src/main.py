@@ -29,7 +29,7 @@ def main():
             temperature=AGENT_CONFIG["temperature"],
             top_p=0.9,
             max_tokens=200,
-            verbose=True,
+            verbose=False,
         )
 
         # Create agent

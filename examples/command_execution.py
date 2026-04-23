@@ -3,7 +3,8 @@ Direct command execution example
 """
 
 from src.executor import CommandExecutor
-from src.commands import FileCommands, SystemCommands
+
+# from src.commands import FileCommands, SystemCommands
 from src.utils.logger import setup_logger
 
 logger = setup_logger("CommandExecutor")

@@ -3,19 +3,24 @@ Core Agent class for OS command processing
 """
 
 from langchain_core.prompts import PromptTemplate
-from langchain_classic.agents import AgentExecutor , create_react_agent
+from langchain_classic.agents import AgentExecutor, create_react_agent
 from langchain_classic.memory import ConversationBufferWindowMemory
 
 from .tools import (
+    read_file,
     list_directory,
+    find_files,
+    create_file,
     create_directory,
     remove_file,
     remove_directory,
     copy_file,
     move_file,
-    read_file,
-    find_files,
     search_text,
+    append_to_file,
+    get_file_size,
+    count_lines,
+    file_exists,
     get_system_info,
     get_current_user,
     get_current_directory,
@@ -39,15 +44,20 @@ class OSAgent:
     def _get_tools(self):
         """Get all available tools"""
         return [
+            read_file,
             list_directory,
+            find_files,
+            create_file,
             create_directory,
             remove_file,
             remove_directory,
             copy_file,
             move_file,
-            read_file,
-            find_files,
             search_text,
+            append_to_file,
+            get_file_size,
+            count_lines,
+            file_exists,
             get_system_info,
             get_current_user,
             get_current_directory,
@@ -61,18 +71,26 @@ class OSAgent:
 
         # Build template - escape literal braces with double braces
         persona = AGENT_CONFIG["persona"]
-        template = persona + """
+        template = (
+            persona
+            + """
 
 You have access to the following tools:
 
 {tools}
+
+IMPORTANT PATH HANDLING RULES:
+- Always provide file paths as simple strings (e.g., "x.txt", "~/x.txt", "/home/user/file.txt")
+- For relative paths, use current directory or home directory (~)
+- Do NOT include "path=" prefix in tool arguments
+- The system will automatically expand ~ to the home directory
 
 Use the following format:
 
 Question: the input question you must answer
 Thought: you should always think about what to do
 Action: the action to take, should be one of [{tool_names}]
-Action Input: a JSON object with the parameters (e.g., path: ~/home/amin)
+Action Input: the input to the action (use simple format: "filepath" not "path=filepath")
 Observation: the result of the action
 ... (this Thought/Action/Action Input/Observation can repeat N times)
 Thought: I now know the final answer
@@ -82,6 +100,7 @@ Begin!
 
 Question: {input}
 {agent_scratchpad}"""
+        )
 
         prompt = PromptTemplate(
             template=template,
@@ -93,8 +112,8 @@ Question: {input}
         return AgentExecutor.from_agent_and_tools(
             agent=agent,
             tools=self.tools,
-            verbose=False,
-            max_iterations=5,
+            verbose=True,
+            max_iterations=9,
             early_stopping_method="force",
             handle_parsing_errors=True,
         )
