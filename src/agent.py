@@ -27,6 +27,8 @@ from .tools import (
     get_disk_usage,
     list_processes,
     check_network,
+    gpu_stat,
+    think_and_execute,  # NEW: Reasoning & custom command execution
 )
 from .config.settings import AGENT_CONFIG
 
@@ -64,6 +66,8 @@ class OSAgent:
             get_disk_usage,
             list_processes,
             check_network,
+            gpu_stat,
+            think_and_execute,  # NEW: Use for custom reasoning & commands
         ]
 
     def _setup_agent(self):
@@ -78,6 +82,12 @@ class OSAgent:
 You have access to the following tools:
 
 {tools}
+
+IMPORTANT RULES:
+1. ALWAYS prefer using the predefined tools above when available
+2. ONLY use 'think_and_execute' when NO other tool can accomplish the task
+3. When using 'think_and_execute', provide clear reasoning FIRST, then the command
+4. For 'think_and_execute': Reason about what you're trying to do and WHY this specific command is needed
 
 IMPORTANT PATH HANDLING RULES:
 - Always provide file paths as simple strings (e.g., "x.txt", "~/x.txt", "/home/user/file.txt")
@@ -95,6 +105,10 @@ Observation: the result of the action
 ... (this Thought/Action/Action Input/Observation can repeat N times)
 Thought: I now know the final answer
 Final Answer: a brief, concise response (max 1 sentence)
+FALLBACK REASONING MODE:
+- If no predefined tool matches the user's request, use 'think_and_execute'
+- Provide your reasoning about WHY you need this custom command
+- Example: "Reasoning: User wants to compress files which requires tar command. Command: tar -czf archive.tar.gz file.txt"
 
 Begin!
 

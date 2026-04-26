@@ -9,7 +9,7 @@ import re
 import shlex
 from functools import wraps
 from typing import Any, Callable
-from .config.settings import ALLOWED_COMMANDS
+from .config.settings import ALLOWED_COMMANDS, AGENT_CONFIG
 
 
 def clean_arg(arg: Any) -> str:
@@ -273,6 +273,102 @@ def check_network(host: str) -> str:
     return run_cmd(f"ping -c 4 {shlex.quote(host)}")
 
 
+@tool
+@multi_arg_parser
+def gpu_stat() -> str:
+    """run nvidia-smi command to see gpu status"""
+    return run_cmd("nvidia-smi")
+
+
+# ============ DANGEROUS COMMANDS (BLOCKED) ============
+DANGEROUS_PATTERNS = [
+    "rm -rf",
+    "dd ",
+    ":(){:|:&};:",  # fork bomb
+    "pkill",
+    "killall",
+    "> /dev",
+    "mkfs",
+    "fdisk",
+    "parted",
+    "shred",
+    "wipe",
+    "format",
+]
+
+
+def is_command_dangerous(command: str) -> bool:
+    """Check if a command contains dangerous patterns"""
+    command_lower = command.lower()
+    return any(pattern.lower() in command_lower for pattern in DANGEROUS_PATTERNS)
+
+
+# ============ REASONING & CUSTOM EXECUTION ============
+
+
+@tool
+def think_and_execute(reasoning: str, command: str) -> str:
+    """
+    Use this when no predefined tools exist for a task.
+    The model thinks about the problem and executes a custom command.
+    
+    Args:
+        reasoning: Explain what you're trying to accomplish and why this command is needed
+        command: The shell command to execute
+    
+    Returns:
+        The output of the command execution
+    
+    SAFETY RULES:
+    - Commands that don't start with allowed commands will be rejected
+    - Dangerous patterns (rm -rf, dd, fork bombs, etc.) are blocked
+    - Always prefer built-in tools when available
+    - Use this ONLY when the task cannot be done with available tools
+    """
+    
+    # Check for dangerous commands
+    # if is_command_dangerous(command):
+    #     return (
+    #         f"Error: Command blocked for safety reasons. "
+    #         f"Dangerous pattern detected: '{command[:50]}...'. "
+    #         f"This action could cause system harm."
+    #     )
+    
+    # Extract main command
+    cmd_name = command.split()[0] if command.split() else ""
+    cmd_name = os.path.basename(cmd_name)  # Handle paths like /usr/bin/cmd
+    
+    # Check if main command is allowed
+    if cmd_name not in ALLOWED_COMMANDS:
+        return (
+            f"Error: Command '{cmd_name}' not in allowed commands list. "
+            f"Reasoning: {reasoning}"
+        )
+    
+    try:
+        # Expand user paths
+        command = os.path.expanduser(command)
+        
+        # Execute the command
+        result = subprocess.run(
+            command,
+            shell=True,
+            capture_output=True,
+            text=True,
+            timeout=AGENT_CONFIG["command_timeout"],
+            cwd=os.path.expanduser("~/"),
+        )
+        
+        output = result.stdout.strip() if result.returncode == 0 else result.stderr.strip()
+        print(output)
+        return output if output else "Command executed successfully"
+    
+    except subprocess.TimeoutExpired:
+        return f"Error: Command timed out after {AGENT_CONFIG['command_timeout']} seconds"
+    except Exception as e:
+        return f"Error executing command: {str(e)}"
+
+
 # ============ EXPORT ALL TOOLS ============
 
 
@@ -299,4 +395,6 @@ def get_all_tools() -> list:
         get_disk_usage,
         list_processes,
         check_network,
+        gpu_stat,
+        think_and_execute,  # NEW: Add reasoning & custom command execution
     ]

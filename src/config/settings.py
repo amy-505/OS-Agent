@@ -100,4 +100,6 @@ ALLOWED_COMMANDS = {
     "whereis",
     "locate",
     "type",
+    "nvtop",
+    "nvidia-smi"
 }
